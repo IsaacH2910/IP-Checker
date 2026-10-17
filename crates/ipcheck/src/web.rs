@@ -387,6 +387,7 @@ pub async fn cmd_range(target: &str) {
     section(&format!("IP block owner for {ip}"));
     say(dim("  fetching RDAP…"));
     let client = http_client();
+    // IPv6 colons must stay unencoded — rdap.org rejects %3A form.
     let data = match http_get(
         &client,
         &format!("https://rdap.org/ip/{ip}"),

@@ -193,6 +193,7 @@ def cmd_range(target: str) -> None:
     section(f"IP block owner for {ip}")
     say(dim("  fetching RDAP…"))
     try:
+        # IPv6 colons must stay unencoded — rdap.org rejects %3A form.
         data = json.loads(http_get(f"https://rdap.org/ip/{ip}", timeout=8,
                                    headers={"Accept": "application/rdap+json"}).decode())
     except (OSError, ValueError) as e:

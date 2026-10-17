@@ -14,10 +14,18 @@ pub struct PingResult {
     pub min_ms: Option<f64>,
 }
 
+fn socket_addr(ip: &str, port: u16) -> String {
+    if ip.contains(':') {
+        format!("[{ip}]:{port}")
+    } else {
+        format!("{ip}:{port}")
+    }
+}
+
 async fn find_port(ips: &[String], ports: &[u16], timeout_secs: f64) -> Option<(String, u16)> {
     for ip in ips {
         for &p in ports {
-            let addr = format!("{ip}:{p}");
+            let addr = socket_addr(ip, p);
             if timeout(
                 Duration::from_secs_f64(timeout_secs),
                 TcpStream::connect(&addr),
@@ -55,7 +63,7 @@ pub async fn ping(target: &str, count: usize, timeout_secs: f64) -> Option<PingR
 
     let mut times = Vec::new();
     for i in 0..count {
-        let addr = format!("{ip}:{port}");
+        let addr = socket_addr(&ip, port);
         let start = Instant::now();
         if timeout(
             Duration::from_secs_f64(timeout_secs),

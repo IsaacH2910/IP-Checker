@@ -180,9 +180,7 @@ async fn query_dns_udp(
 ) -> Result<(u16, Vec<(String, u32, String)>, f64), String> {
     let qn = qtype_num(qtype).ok_or_else(|| format!("bad qtype {qtype}"))?;
     let q = build_dns_query(name, qn);
-    let addr: SocketAddr = format!("{server}:53")
-        .parse()
-        .map_err(|e| format!("{e}"))?;
+    let addr = dns_server_addr(server)?;
     let start = Instant::now();
     let sock = UdpSocket::bind(if addr.is_ipv6() {
         "[::]:0"
@@ -210,6 +208,15 @@ async fn query_dns_udp(
     Ok((rcode, answers, start.elapsed().as_secs_f64() * 1000.0))
 }
 
+fn dns_server_addr(server: &str) -> Result<SocketAddr, String> {
+    let s = if server.contains(':') && !server.starts_with('[') {
+        format!("[{server}]:53")
+    } else {
+        format!("{server}:53")
+    };
+    s.parse().map_err(|e| format!("{e}"))
+}
+
 async fn query_dns_tcp(
     _name: &str,
     _qtype: &str,
@@ -218,10 +225,10 @@ async fn query_dns_tcp(
     q: &[u8],
 ) -> Result<(u16, Vec<(String, u32, String)>, f64), String> {
     let start = Instant::now();
-    let addr = format!("{server}:53");
+    let addr = dns_server_addr(server)?;
     let mut stream = timeout(
         Duration::from_secs_f64(timeout_secs),
-        TcpStream::connect(&addr),
+        TcpStream::connect(addr),
     )
     .await
     .map_err(|_| "TCP connect timed out".to_string())?
@@ -300,8 +307,13 @@ async fn lookup_txt(name: &str) -> Option<Vec<String>> {
 }
 
 pub async fn cmd_dns(host: &str) {
+    cmd_dns_type(host, "A").await;
+    cmd_dns_type(host, "AAAA").await;
+}
+
+pub async fn cmd_dns_type(host: &str, qtype: &str) {
     let host = clean_target(host);
-    let qtype = "A";
+    let qtype = qtype.to_ascii_uppercase();
     let resolvers = [
         ("System", system_resolver()),
         ("Cloudflare", "1.1.1.1".into()),
@@ -311,7 +323,7 @@ pub async fn cmd_dns(host: &str) {
     section(&format!("DNS {qtype} for {host}"));
     let mut answer_sets: Vec<HashSet<String>> = Vec::new();
     for (label, srv) in &resolvers {
-        match query_dns(&host, qtype, srv, 3.0).await {
+        match query_dns(&host, &qtype, srv, 3.0).await {
             Ok((rcode, answers, ms)) => {
                 if rcode != 0 {
                     row_colored(
@@ -324,7 +336,7 @@ pub async fn cmd_dns(host: &str) {
                 let vals: Vec<String> = answers
                     .iter()
                     .map(|(t, _, d)| {
-                        if t != qtype {
+                        if t != &qtype {
                             format!("{t} {d}")
                         } else {
                             d.clone()
@@ -339,7 +351,7 @@ pub async fn cmd_dns(host: &str) {
                 answer_sets.push(
                     answers
                         .into_iter()
-                        .filter(|(t, _, _)| t == qtype)
+                        .filter(|(t, _, _)| t == &qtype)
                         .map(|(_, _, d)| d)
                         .collect(),
                 );

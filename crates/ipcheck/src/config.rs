@@ -6,7 +6,18 @@ pub const FIELDS: &str = concat!(
 );
 
 pub fn api_url(target: &str) -> String {
-    format!("http://ip-api.com/json/{target}?fields={FIELDS}")
+    // Percent-encode so IPv6 colons are path-safe.
+    let encoded: String = target
+        .bytes()
+        .flat_map(|b| {
+            if b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b'_' {
+                vec![b as char]
+            } else {
+                format!("%{b:02X}").chars().collect()
+            }
+        })
+        .collect();
+    format!("http://ip-api.com/json/{encoded}?fields={FIELDS}")
 }
 
 pub const PING_PORTS: &[u16] = &[80, 443, 53];

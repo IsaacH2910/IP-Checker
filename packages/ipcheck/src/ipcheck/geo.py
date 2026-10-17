@@ -2,6 +2,7 @@
 import ipaddress
 import json
 import urllib.error
+import urllib.parse
 
 from .config import API_URL
 from .net import http_get
@@ -10,7 +11,9 @@ from .output import bad, good, row, warn, yes_no
 def fetch_geo(ip: str = "", timeout: float = 6.0) -> dict:
     """Empty ip = your own public IP."""
     try:
-        data = json.loads(http_get(API_URL.format(target=ip), timeout=timeout).decode())
+        # Quote so IPv6 colons are path-safe.
+        target = urllib.parse.quote(ip, safe="") if ip else ""
+        data = json.loads(http_get(API_URL.format(target=target), timeout=timeout).decode())
     except urllib.error.HTTPError as e:
         raise ConnectionError(f"ip-api.com returned HTTP {e.code} (rate limit? free tier allows ~45/min).") from e
     except (urllib.error.URLError, OSError) as e:

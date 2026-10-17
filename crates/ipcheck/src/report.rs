@@ -274,7 +274,7 @@ pub async fn lookup_async_with_socks(target: &str, socks: Option<&str>) -> bool 
     .await;
 
     let host_res = host.clone();
-    safe_step("DNS resolvers", 12.0, || async move { cmd_dns(&host_res).await }).await;
+    safe_step("DNS resolvers", 20.0, || async move { cmd_dns(&host_res).await }).await;
     let apex_email = apex.clone();
     safe_step("Email DNS", 15.0, || async move { cmd_email(&apex_email).await }).await;
     let host_whois = host.clone();

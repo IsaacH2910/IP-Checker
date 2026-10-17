@@ -53,7 +53,13 @@ def parse_target(target: str):
     t = (target or "").strip()
     if not t:
         return "", "/", ""
+    # Bare IP literals must be handled before URL parsing — IPv6 colons look like ports.
+    # Accepts: 8.8.8.8, 2001:db8::1, [2001:db8::1]
     if "://" not in t:
+        bare = t[1:-1] if t.startswith("[") and t.endswith("]") else t
+        ip_part = bare.split("%", 1)[0]
+        if is_ip(ip_part):
+            return ip_part, "/", ""
         t = "//" + t
     u = urllib.parse.urlsplit(t)
     host = u.hostname or target.strip()
@@ -213,11 +219,19 @@ def resolve_all(host: str, timeout: float = 4.0):
 
 
 def resolve(target: str) -> str:
+    """Resolve to one address; prefer IPv4, fall back to IPv6."""
     host = clean_target(target)
+    if is_ip(host):
+        return host
     try:
-        return run_with_timeout(socket.gethostbyname, 4.0, host)
-    except TimeoutError as e:
-        raise socket.gaierror(socket.EAI_AGAIN, "DNS timed out") from e
+        v4, v6 = resolve_all(host, timeout=4.0)
+    except socket.gaierror:
+        raise
+    if v4:
+        return v4[0]
+    if v6:
+        return v6[0]
+    raise socket.gaierror(socket.EAI_NONAME, f"no addresses for '{host}'")
 
 
 def reverse_dns(ip: str, timeout: float = 2.0) -> str:

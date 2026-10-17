@@ -175,7 +175,11 @@ def lookup(target: str = "", *, socks: str | None = None) -> bool:
         ),
         25,
     )
-    _safe_step("DNS resolvers", lambda: cmd_dns(host), 12)
+    _safe_step(
+        "DNS resolvers",
+        lambda: (cmd_dns(host, qtype="A"), cmd_dns(host, qtype="AAAA")),
+        20,
+    )
     _safe_step("Email DNS", lambda: cmd_email(apex), 15)
     _safe_step("WHOIS", lambda: (section("WHOIS"), whois_info(host)), 15)
     _safe_step("Website", lambda: cmd_web(host, path=path, prefer_scheme=scheme), 25)

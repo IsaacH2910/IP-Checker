@@ -25,6 +25,24 @@ pub fn parse_target(target: &str) -> ParsedTarget {
         };
     }
 
+    // Bare IP literals must be handled before URL parsing — IPv6 colons look like ports.
+    // Accepts: 8.8.8.8, 2001:db8::1, [2001:db8::1]
+    if !t.contains("://") {
+        let bare = if t.starts_with('[') && t.ends_with(']') {
+            &t[1..t.len() - 1]
+        } else {
+            t
+        };
+        let ip_part = bare.split('%').next().unwrap_or(bare);
+        if ip_part.parse::<IpAddr>().is_ok() {
+            return ParsedTarget {
+                host: ip_part.to_string(),
+                path: "/".into(),
+                scheme: String::new(),
+            };
+        }
+    }
+
     // Match Python: if no scheme, prepend "//" then urlsplit.
     let (scheme, rest) = if let Some((s, r)) = t.split_once("://") {
         (s.to_string(), r.to_string())
@@ -76,9 +94,14 @@ pub fn parse_target(target: &str) -> ParsedTarget {
     // Prefer Url parsing when a real scheme is present for query retention.
     if !scheme.is_empty() {
         if let Ok(u) = Url::parse(&format!("{scheme}://{rest}")) {
+            // url::Url::host_str() wraps IPv6 in brackets — strip them.
             let host = u
                 .host_str()
-                .map(|h| h.to_string())
+                .map(|h| {
+                    h.trim_start_matches('[')
+                        .trim_end_matches(']')
+                        .to_string()
+                })
                 .unwrap_or(host);
             let mut path = if u.path().is_empty() {
                 "/".to_string()
@@ -555,4 +578,35 @@ async fn fetch_http_inner(
         break;
     }
     result.ok_or_else(|| "empty HTTP result".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_bare_ipv6() {
+        let p = parse_target("2001:4860:4860::8888");
+        assert_eq!(p.host, "2001:4860:4860::8888");
+        assert!(is_ip(&p.host));
+    }
+
+    #[test]
+    fn parse_bracketed_ipv6() {
+        let p = parse_target("[2001:4860:4860::8888]");
+        assert_eq!(p.host, "2001:4860:4860::8888");
+    }
+
+    #[test]
+    fn parse_ipv6_url() {
+        let p = parse_target("https://[2001:4860:4860::8888]/");
+        assert_eq!(p.host, "2001:4860:4860::8888");
+        assert_eq!(p.scheme, "https");
+    }
+
+    #[test]
+    fn parse_ipv4_unchanged() {
+        let p = parse_target("8.8.8.8");
+        assert_eq!(p.host, "8.8.8.8");
+    }
 }
