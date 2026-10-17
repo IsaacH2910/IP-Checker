@@ -8,7 +8,7 @@ from .geo import fetch_geo, ip_properties, print_geo, print_vpn_assessment
 from .history import history_add
 from .net import is_ip, is_onion, parse_target, resolve_all, resolve_tor_socks, reverse_dns, run_with_timeout
 from .output import bad, dim, good, row, say, section
-from .probe import ping
+from .probe import icmp_ping, ping
 from .web import cmd_range, cmd_secure, cmd_web, dns_records_doh, registered_domain, whois_info
 
 
@@ -62,19 +62,38 @@ def _lookup_onion(host: str, path: str, scheme: str, socks_spec: str | None) -> 
 
 def _reachability(host: str) -> None:
     section(f"Reachability ({host})")
-    say(dim("  probing…"))
+    say(dim("  ICMP ping…"))
+    icmp = icmp_ping(host, count=3, timeout=1.5)
+    if not icmp:
+        row("ICMP", "unresolved", bad)
+    elif icmp.get("status") == "up":
+        lat = icmp.get("avg_ms", icmp.get("min_ms", "-"))
+        rx = icmp.get("received", "?")
+        tx = icmp.get("sent", "?")
+        row("ICMP", f"up — {lat} ms avg ({rx}/{tx})", good)
+        row("IP used", icmp.get("ip", "-"))
+    elif icmp.get("status") == "unavailable":
+        row("ICMP", f"unavailable ({icmp.get('error', 'unknown')})", dim)
+    else:
+        row("ICMP", "no reply / filtered", bad)
+        if icmp.get("ip"):
+            row("IP", icmp.get("ip"))
+
+    say(dim("  TCP probe…"))
     r = ping(host, count=1, timeout=1.0)
     if not r:
-        row("Status", "unresolved", bad)
+        row("TCP", "unresolved", bad)
         return
     if r.get("status") == "up":
-        row("Status", "up", good)
-        row("IP used", r.get("ip", "-"))
+        row("TCP", "up", good)
+        if not icmp or icmp.get("ip") != r.get("ip"):
+            row("IP used", r.get("ip", "-"))
         row("Port", r.get("port", "-"))
         row("Latency", f"{r.get('avg_ms', r.get('min_ms', '-'))} ms")
     else:
-        row("Status", "down / no open TCP 80/443/53", bad)
-        row("IP", r.get("ip", "-"))
+        row("TCP", "down / no open 80/443/53", bad)
+        if not icmp or not icmp.get("ip"):
+            row("IP", r.get("ip", "-"))
 
 
 def lookup(target: str = "", *, socks: str | None = None) -> bool:
@@ -109,7 +128,7 @@ def lookup(target: str = "", *, socks: str | None = None) -> bool:
         history_add("(my IP)", ip, geo)
         _safe_step("IP block owner", lambda: cmd_range(ip), 12)
         _safe_step("Blocklist", lambda: cmd_blocklist(ip), 10)
-        _safe_step("Reachability", lambda: _reachability(ip), 8)
+        _safe_step("Reachability", lambda: _reachability(ip), 15)
         return True
 
     say(dim(f"Looking up {host}…"))
@@ -155,7 +174,7 @@ def lookup(target: str = "", *, socks: str | None = None) -> bool:
 
     _safe_step("IP block owner", lambda: cmd_range(primary), 12)
     _safe_step("Blocklist", lambda: cmd_blocklist(primary), 10)
-    _safe_step("Reachability", lambda: _reachability(host), 8)
+    _safe_step("Reachability", lambda: _reachability(host), 15)
 
     if is_ip(host):
         say(dim("\n(DNS / WHOIS / website / TLS / email checks need a domain name, not a bare IP.)"))

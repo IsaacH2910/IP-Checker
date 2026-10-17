@@ -3,7 +3,7 @@ use crate::geo::{fetch_geo, ip_properties, print_geo, print_vpn_assessment};
 use crate::history::history_add;
 use crate::net::{is_ip, is_onion, parse_target, resolve_all, resolve_tor_socks, reverse_dns};
 use crate::output::{bad, dim, good, row, row_colored, say, section};
-use crate::probe::ping;
+use crate::probe::{icmp_ping, ping};
 use crate::web::{
     cmd_range, cmd_secure, cmd_web, dns_records_doh, registered_domain, whois_info,
 };
@@ -32,15 +32,51 @@ where
 
 async fn reachability(host: &str) {
     section(&format!("Reachability ({host})"));
-    say(dim("  probing…"));
+    say(dim("  ICMP ping…"));
+    let icmp = icmp_ping(host, 3, 1.5).await;
+    let icmp_ip = match &icmp {
+        None => {
+            row_colored("ICMP", "unresolved", bad);
+            None
+        }
+        Some(r) if r.status == "up" => {
+            let lat = r
+                .avg_ms
+                .or(r.min_ms)
+                .map(|m| format!("{m}"))
+                .unwrap_or_else(|| "-".into());
+            let rx = r
+                .received
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "?".into());
+            let tx = r.sent.map(|n| n.to_string()).unwrap_or_else(|| "?".into());
+            row_colored("ICMP", format!("up — {lat} ms avg ({rx}/{tx})"), good);
+            row("IP used", &r.ip);
+            Some(r.ip.clone())
+        }
+        Some(r) if r.status == "unavailable" => {
+            let err = r.error.as_deref().unwrap_or("unknown");
+            row_colored("ICMP", format!("unavailable ({err})"), dim);
+            Some(r.ip.clone())
+        }
+        Some(r) => {
+            row_colored("ICMP", "no reply / filtered", bad);
+            row("IP", &r.ip);
+            Some(r.ip.clone())
+        }
+    };
+
+    say(dim("  TCP probe…"));
     let r = ping(host, 1, 1.0).await;
     let Some(r) = r else {
-        row_colored("Status", "unresolved", bad);
+        row_colored("TCP", "unresolved", bad);
         return;
     };
     if r.status == "up" {
-        row_colored("Status", "up", good);
-        row("IP used", &r.ip);
+        row_colored("TCP", "up", good);
+        if icmp_ip.as_deref() != Some(r.ip.as_str()) {
+            row("IP used", &r.ip);
+        }
         row(
             "Port",
             r.port
@@ -54,8 +90,10 @@ async fn reachability(host: &str) {
             .unwrap_or_else(|| "-".into());
         row("Latency", lat);
     } else {
-        row_colored("Status", "down / no open TCP 80/443/53", bad);
-        row("IP", &r.ip);
+        row_colored("TCP", "down / no open 80/443/53", bad);
+        if icmp_ip.is_none() {
+            row("IP", &r.ip);
+        }
     }
 }
 
@@ -171,7 +209,7 @@ pub async fn lookup_async_with_socks(target: &str, socks: Option<&str>) -> bool 
         let ip2 = ip.clone();
         safe_step("Blocklist", 10.0, || async move { cmd_blocklist(&ip2).await }).await;
         let ip3 = ip.clone();
-        safe_step("Reachability", 8.0, || async move { reachability(&ip3).await }).await;
+        safe_step("Reachability", 15.0, || async move { reachability(&ip3).await }).await;
         return true;
     }
 
@@ -251,7 +289,7 @@ pub async fn lookup_async_with_socks(target: &str, socks: Option<&str>) -> bool 
     let p2 = primary.clone();
     safe_step("Blocklist", 10.0, || async move { cmd_blocklist(&p2).await }).await;
     let h_reach = host.clone();
-    safe_step("Reachability", 8.0, || async move { reachability(&h_reach).await }).await;
+    safe_step("Reachability", 15.0, || async move { reachability(&h_reach).await }).await;
 
     if is_ip(&host) {
         say(dim(
