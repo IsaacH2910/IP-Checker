@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Repo-root launcher — no install required (uses cargo / a local build).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+BIN_RELEASE="$ROOT/target/release/ipchecker-rs"
+BIN_DEBUG="$ROOT/target/debug/ipchecker-rs"
+
+if [[ -x "$BIN_RELEASE" ]]; then
+  exec "$BIN_RELEASE" "$@"
+elif [[ -x "$BIN_DEBUG" ]]; then
+  exec "$BIN_DEBUG" "$@"
+else
+  exec cargo run -q -p ipchecker-rs -- "$@"
+fi

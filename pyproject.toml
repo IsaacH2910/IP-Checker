@@ -1,0 +1,12 @@
+[project]
+name = "ip-checker-workspace"
+version = "2.0.0"
+description = "Monorepo: ipcheck library + ipchecker CLI"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["packages/*", "apps/*"]
+
+[tool.uv.sources]
+ipcheck = { workspace = true }

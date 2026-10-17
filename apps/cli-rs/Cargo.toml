@@ -1,0 +1,15 @@
+[package]
+name = "ipchecker-rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI for ipcheck — enter an IP or website, get the full report"
+
+[[bin]]
+name = "ipchecker-rs"
+path = "src/main.rs"
+
+[dependencies]
+ipcheck = { workspace = true }
+clap = { workspace = true }
+tokio = { workspace = true }

@@ -1,0 +1,16 @@
+[project]
+name = "ipchecker"
+version = "2.0.0"
+description = "CLI for ipcheck — enter an IP or website"
+requires-python = ">=3.10"
+dependencies = ["ipcheck"]
+
+[project.scripts]
+ipchecker = "ipchecker.main:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

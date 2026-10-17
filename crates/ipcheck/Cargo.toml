@@ -1,0 +1,21 @@
+[package]
+name = "ipcheck"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Look up everything about an IP or website"
+
+[dependencies]
+tokio = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+hickory-resolver = { workspace = true }
+hickory-proto = { workspace = true }
+openssl = { workspace = true }
+openssl-probe = { workspace = true }
+url = { workspace = true }
+regex = { workspace = true }
+once_cell = { workspace = true }
+is-terminal = { workspace = true }
+futures = { workspace = true }

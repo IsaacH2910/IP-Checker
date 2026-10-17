@@ -1,0 +1,13 @@
+[project]
+name = "ipcheck"
+version = "2.0.0"
+description = "Look up everything about an IP or website"
+requires-python = ">=3.10"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
