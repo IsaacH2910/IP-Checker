@@ -1,5 +1,6 @@
 use crate::dns::{cmd_blocklist, cmd_dns, cmd_email};
 use crate::geo::{fetch_geo, ip_properties, print_geo, print_vpn_assessment};
+use crate::history::history_add;
 use crate::net::{is_ip, is_onion, parse_target, resolve_all, resolve_tor_socks, reverse_dns};
 use crate::output::{bad, dim, good, row, row_colored, say, section};
 use crate::probe::ping;
@@ -112,6 +113,7 @@ async fn lookup_onion(host: &str, path: &str, scheme: &str, socks_spec: Option<&
     })
     .await;
 
+    history_add(host, host, None);
     say(dim(
         "\n(Onion lookups only report page/TLS metadata reachable over Tor.)",
     ));
@@ -163,6 +165,7 @@ pub async fn lookup_async_with_socks(target: &str, socks: Option<&str>) -> bool 
         print_geo(&geo);
         section("VPN / proxy check");
         print_vpn_assessment(&geo, &rdns);
+        history_add("(my IP)", &ip, Some(&geo));
         let ip1 = ip.clone();
         safe_step("IP block owner", 12.0, || async move { cmd_range(&ip1).await }).await;
         let ip2 = ip.clone();
@@ -229,14 +232,19 @@ pub async fn lookup_async_with_socks(target: &str, socks: Option<&str>) -> bool 
     ip_properties(&primary);
 
     section(&format!("Location & network ({primary})"));
-    match fetch_geo(&primary).await {
+    let geo = match fetch_geo(&primary).await {
         Ok(geo) => {
             print_geo(&geo);
             section("VPN / proxy check");
             print_vpn_assessment(&geo, &rdns);
+            Some(geo)
         }
-        Err(e) => row("Error", e),
-    }
+        Err(e) => {
+            row("Error", e);
+            None
+        }
+    };
+    history_add(&host, &primary, geo.as_ref());
 
     let p1 = primary.clone();
     safe_step("IP block owner", 12.0, || async move { cmd_range(&p1).await }).await;

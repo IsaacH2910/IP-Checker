@@ -75,6 +75,20 @@ cargo build --release -p ipchecker-rs
 | `crates/ipcheck` | Rust library with the same lookup pipeline |
 | `apps/cli-rs` | Rust CLI binary `ipchecker-rs` |
 
+## History
+
+Each successful lookup appends to `.ipchecker_history.json` at the repo root (gitignored). Override the path with `IPCHECK_HISTORY`.
+
+```bash
+python3 ipchecker.py history
+python3 ipchecker.py history -n 50
+python3 ipchecker.py history --clear
+
+./ipchecker-rs history
+./ipchecker-rs history -n 50
+./ipchecker-rs history --clear
+```
+
 ## Tor / `.onion`
 
 `.onion` targets skip DNS, geo, WHOIS, RDAP, and blocklists. Traffic goes through Tor SOCKS5 with remote DNS (`socks5h`).

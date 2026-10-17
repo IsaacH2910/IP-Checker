@@ -1,6 +1,7 @@
 use clap::Parser;
 use ipcheck::lookup_async_with_socks;
 use ipcheck::output::{self, bold, dim, say};
+use ipcheck::cmd_history;
 use std::io::{self, BufRead, Write};
 
 #[derive(Parser, Debug)]
@@ -9,7 +10,7 @@ use std::io::{self, BufRead, Write};
     about = "Enter an IP or website — runs every available lookup"
 )]
 struct Args {
-    /// IP, domain, URL, or .onion
+    /// IP, domain, URL, .onion, or "history"
     target: Option<String>,
 
     /// Disable colored output
@@ -19,6 +20,14 @@ struct Args {
     /// Tor SOCKS5 for .onion (default 127.0.0.1:9050; also IPCHECK_SOCKS / TOR_SOCKS)
     #[arg(long, value_name = "HOST:PORT")]
     socks: Option<String>,
+
+    /// When target is history: show last N entries
+    #[arg(short = 'n', default_value_t = 20)]
+    n: usize,
+
+    /// When target is history: clear saved lookups
+    #[arg(long)]
+    clear: bool,
 }
 
 fn ask(prompt: &str) -> io::Result<String> {
@@ -49,6 +58,10 @@ async fn interactive(socks: Option<String>) {
     if lower == "q" || lower == "quit" || lower == "exit" {
         return;
     }
+    if lower == "history" {
+        cmd_history(20, false);
+        return;
+    }
     match tokio::spawn(async move {
         lookup_async_with_socks(&target, socks.as_deref()).await;
     })
@@ -68,7 +81,11 @@ async fn main() {
     }
 
     if let Some(target) = args.target {
-        lookup_async_with_socks(&target, args.socks.as_deref()).await;
+        if target.eq_ignore_ascii_case("history") {
+            cmd_history(args.n, args.clear);
+        } else {
+            lookup_async_with_socks(&target, args.socks.as_deref()).await;
+        }
     } else {
         interactive(args.socks).await;
     }

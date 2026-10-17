@@ -5,6 +5,7 @@ import socket
 
 from .dns import cmd_blocklist, cmd_dns, cmd_email
 from .geo import fetch_geo, ip_properties, print_geo, print_vpn_assessment
+from .history import history_add
 from .net import is_ip, is_onion, parse_target, resolve_all, resolve_tor_socks, reverse_dns, run_with_timeout
 from .output import bad, dim, good, row, say, section
 from .probe import ping
@@ -54,6 +55,7 @@ def _lookup_onion(host: str, path: str, scheme: str, socks_spec: str | None) -> 
         lambda: cmd_secure(host, socks=socks),
         90,
     )
+    history_add(host, host, None)
     say(dim("\n(Onion lookups only report page/TLS metadata reachable over Tor.)"))
     return True
 
@@ -104,6 +106,7 @@ def lookup(target: str = "", *, socks: str | None = None) -> bool:
         print_geo(geo)
         section("VPN / proxy check")
         print_vpn_assessment(geo, rdns)
+        history_add("(my IP)", ip, geo)
         _safe_step("IP block owner", lambda: cmd_range(ip), 12)
         _safe_step("Blocklist", lambda: cmd_blocklist(ip), 10)
         _safe_step("Reachability", lambda: _reachability(ip), 8)
@@ -140,6 +143,7 @@ def lookup(target: str = "", *, socks: str | None = None) -> bool:
     ip_properties(primary)
 
     section(f"Location & network ({primary})")
+    geo = None
     try:
         geo = fetch_geo(primary)
         print_geo(geo)
@@ -147,6 +151,7 @@ def lookup(target: str = "", *, socks: str | None = None) -> bool:
         print_vpn_assessment(geo, rdns)
     except (ConnectionError, ValueError) as e:
         row("Error", e)
+    history_add(host, primary, geo)
 
     _safe_step("IP block owner", lambda: cmd_range(primary), 12)
     _safe_step("Blocklist", lambda: cmd_blocklist(primary), 10)

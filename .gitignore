@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 .python-version
 uv.lock
+# Local lookup history (may contain IPs / domains you queried)
+.ipchecker_history.json

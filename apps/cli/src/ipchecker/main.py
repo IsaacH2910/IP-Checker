@@ -7,6 +7,7 @@ import sys
 
 from ipcheck import lookup
 from ipcheck import output
+from ipcheck.history import cmd_history
 from ipcheck.output import bold, dim, say
 
 
@@ -29,6 +30,9 @@ def interactive(socks: str | None = None) -> None:
         return
     if target.lower() in ("q", "quit", "exit"):
         return
+    if target.lower() == "history":
+        cmd_history()
+        return
     try:
         lookup(target, socks=socks)
         say(dim("\nDone."))
@@ -49,13 +53,30 @@ def main(argv: list[str] | None = None) -> int:
         prog="ipchecker",
         description="Enter an IP or website — runs every available lookup",
     )
-    parser.add_argument("target", nargs="?", default=None, help="IP, domain, URL, or .onion")
+    parser.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        help="IP, domain, URL, .onion, or 'history'",
+    )
     parser.add_argument("--no-color", action="store_true", help="disable colored output")
     parser.add_argument(
         "--socks",
         default=None,
         metavar="HOST:PORT",
         help="Tor SOCKS5 for .onion (default 127.0.0.1:9050; also IPCHECK_SOCKS / TOR_SOCKS)",
+    )
+    parser.add_argument(
+        "-n",
+        type=int,
+        default=20,
+        metavar="N",
+        help="when target is history: show last N entries (default 20)",
+    )
+    parser.add_argument(
+        "--clear",
+        action="store_true",
+        help="when target is history: clear saved lookups",
     )
     args = parser.parse_args(argv)
 
@@ -66,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.target is None:
         interactive(socks=args.socks)
+    elif args.target.lower() == "history":
+        cmd_history(args.n, args.clear)
     else:
         lookup(args.target, socks=args.socks)
     return 0
